@@ -1,6 +1,8 @@
+# 如何实现 MySQL - 第 04 篇：数据流向：从客户端请求到存储层的全链路解读
+
 <div align="center">
 
-![](https://github.com/zhukovaskychina/xmysql-server/blob/main/xmysql-logo.png)
+![XMySQL Logo](../xmysql-logo.png)
 
 **第 04 篇 - 数据流向：从客户端请求到存储层的全链路解读**
 
@@ -194,52 +196,70 @@ sequenceDiagram
     participant Buffer as 缓冲池
     participant Disk as 磁盘存储
     
-    Client->>+ConnMgr: 发送SQL查询请求
-    ConnMgr->>+Protocol: 解析MySQL协议包
+    Client->>ConnMgr: 发送SQL查询请求
+    activate ConnMgr
+    ConnMgr->>Protocol: 解析MySQL协议包
+    activate Protocol
     Protocol->>Protocol: 识别命令类型(COM_QUERY)
-    Protocol->>+Parser: 传递SQL语句
+    Protocol->>Parser: 传递SQL语句
+    activate Parser
     
     Parser->>Parser: 词法分析(Tokenize)
     Parser->>Parser: 语法分析(Parse)
     Parser->>Parser: 构建AST
-    Parser->>-Analyzer: 返回AST
+    Parser->>Analyzer: 返回AST
+    deactivate Parser
+    activate Analyzer
     
     Analyzer->>Analyzer: 表名验证
     Analyzer->>Analyzer: 列名验证
     Analyzer->>Analyzer: 权限检查
-    Analyzer->>-Optimizer: 语义分析完成
+    Analyzer->>Optimizer: 语义分析完成
+    deactivate Analyzer
+    activate Optimizer
     
     Optimizer->>Optimizer: 逻辑优化(谓词下推)
     Optimizer->>Optimizer: 物理优化(代价估算)
     Optimizer->>Optimizer: 检查计划缓存
-    Optimizer->>-Executor: 返回最优执行计划
+    Optimizer->>Executor: 返回最优执行计划
+    deactivate Optimizer
+    activate Executor
     
     Executor->>Executor: 初始化算子树
-    Executor->>+Storage: 调用存储引擎接口
+    Executor->>Storage: 调用存储引擎接口
+    activate Storage
     
     Storage->>Storage: 选择访问路径
-    Storage->>+Buffer: 请求数据页
+    Storage->>Buffer: 请求数据页
+    activate Buffer
     
     alt 页面在缓冲池中
-        Buffer->>-Storage: 返回缓存页面
+        Buffer->>Storage: 返回缓存页面
     else 页面不在缓冲池
-        Buffer->>+Disk: 读取数据页
-        Disk->>-Buffer: 返回数据页
-        Buffer->>-Storage: 返回数据页
+        Buffer->>Disk: 读取数据页
+        activate Disk
+        Disk->>Buffer: 返回数据页
+        deactivate Disk
+        Buffer->>Storage: 返回数据页
     end
+    deactivate Buffer
     
     Storage->>Storage: 应用过滤条件
-    Storage->>-Executor: 返回结果行
+    Storage->>Executor: 返回结果行
+    deactivate Storage
     
     Executor->>Executor: 聚合/排序处理
-    Executor->>-Protocol: 构建结果集
+    Executor->>Protocol: 构建结果集
+    deactivate Executor
     
     Protocol->>Protocol: 编码列定义包
     Protocol->>Protocol: 编码数据行包
     Protocol->>Protocol: 编码EOF包
-    Protocol->>-ConnMgr: 发送响应包
+    Protocol->>ConnMgr: 发送响应包
+    deactivate Protocol
     
-    ConnMgr->>-Client: 返回查询结果
+    ConnMgr->>Client: 返回查询结果
+    deactivate ConnMgr
 ```
 
 #### 数据流向详细时序图
