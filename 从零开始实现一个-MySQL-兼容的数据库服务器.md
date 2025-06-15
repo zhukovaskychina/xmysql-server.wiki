@@ -29,7 +29,7 @@
 | 篇章 | 标题 | 状态 | 核心内容 |
 |------|------|------|----------|
 | [01](./01-introduction.md) | 写在前面：为什么要自己实现一个 MySQL | 已完成 | 项目动机、技术价值、学习路径 |
-| [02](./02-architecture.md) | MySQL 架构全景图与分层设计 | 已完成 | 整体架构、模块划分、数据流向 |
+| [02](https://github.com/zhukovaskychina/xmysql-server/wiki/%E5%A6%82%E4%BD%95%E5%AE%9E%E7%8E%B0-MySQL-%E2%80%90-%E7%AC%AC-02-%E7%AF%87%EF%BC%9AMySQL-%E6%9E%B6%E6%9E%84%E5%85%A8%E6%99%AF%E5%9B%BE%E4%B8%8E%E5%88%86%E5%B1%82%E8%AE%BE%E8%AE%A1) | MySQL 架构全景图与分层设计 | 已完成 | 整体架构、模块划分、数据流向 |
 | [03](./03-language-choice.md) | 开发语言选择与基础工具链 | 已完成 | Go/C++/Rust 对比、工具链选择 |
 | [04](./04-data-flow.md) | 数据流向：从客户端请求到存储层的全链路解读 | 已完成 | 请求处理流程、模块交互 |
 
