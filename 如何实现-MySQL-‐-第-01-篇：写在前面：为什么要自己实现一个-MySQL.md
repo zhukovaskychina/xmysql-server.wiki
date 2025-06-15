@@ -1,4 +1,3 @@
-# 如何实现 MySQL - 第 01 篇：写在前面：为什么要自己实现一个 MySQL
 
 <div align="center">
 
