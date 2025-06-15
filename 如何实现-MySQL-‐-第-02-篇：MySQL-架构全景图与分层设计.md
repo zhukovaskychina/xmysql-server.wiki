@@ -1,4 +1,3 @@
-# 如何实现 MySQL - 第 02 篇：MySQL 架构全景图与分层设计
 
 <div align="center">
 
