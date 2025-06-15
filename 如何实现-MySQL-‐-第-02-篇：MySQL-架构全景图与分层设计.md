@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![XMySQL Logo](../xmysql-logo.png)
+![](https://github.com/zhukovaskychina/xmysql-server/blob/main/xmysql-logo.png)
 
 **第 02 篇 - MySQL 架构全景图与分层设计**
 
