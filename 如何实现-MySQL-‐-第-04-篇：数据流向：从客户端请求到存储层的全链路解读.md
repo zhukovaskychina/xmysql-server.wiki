@@ -1,7 +1,8 @@
+# 如何实现 MySQL - 第 04 篇：数据流向：从客户端请求到存储层的全链路解读
 
 <div align="center">
 
-![](https://github.com/zhukovaskychina/xmysql-server/blob/main/xmysql-logo.png)
+![XMySQL Logo](../xmysql-logo.png)
 
 **第 04 篇 - 数据流向：从客户端请求到存储层的全链路解读**
 
@@ -70,63 +71,260 @@ SQL解析层 (Parser)
 
 ### 数据流向架构图
 
+#### 系统整体架构
+
+```mermaid
+graph TB
+    subgraph "客户端层"
+        CA[Go客户端]
+        CB[Java客户端]
+        CC[Python客户端]
+        CD[Node.js客户端]
+    end
+    
+    subgraph "网络层"
+        NL[TCP/IP + TLS]
+    end
+    
+    subgraph "连接管理层"
+        CM[连接管理器]
+        CP[连接池]
+        AUTH[认证模块]
+    end
+    
+    subgraph "协议层"
+        PH[协议处理器]
+        MP[MySQL Wire Protocol]
+    end
+    
+    subgraph "SQL处理层"
+        LEX[词法分析器]
+        PAR[语法分析器]
+        SEM[语义分析器]
+        AST[AST构建器]
+    end
+    
+    subgraph "查询优化层"
+        RBO[规则优化器]
+        CBO[代价优化器]
+        PC[计划缓存]
+    end
+    
+    subgraph "执行引擎层"
+        EXEC[执行器]
+        TS[表扫描算子]
+        IS[索引扫描算子]
+        HJ[Hash Join算子]
+    end
+    
+    subgraph "存储引擎层"
+        IDB[InnoDB引擎]
+        MYI[MyISAM引擎]
+        MEM[Memory引擎]
+    end
+    
+    subgraph "缓存和管理"
+        BP[缓冲池]
+        LM[锁管理器]
+        TM[事务管理器]
+        LOG[日志管理器]
+    end
+    
+    subgraph "文件系统层"
+        FS[文件系统]
+        FC[文件缓存]
+    end
+    
+    subgraph "物理存储层"
+        HDD[HDD/SSD/NVMe]
+    end
+    
+    CA --> NL
+    CB --> NL
+    CC --> NL
+    CD --> NL
+    
+    NL --> CM
+    CM --> CP
+    CM --> AUTH
+    
+    CM --> PH
+    PH --> MP
+    
+    MP --> LEX
+    LEX --> PAR
+    PAR --> SEM
+    SEM --> AST
+    
+    AST --> RBO
+    RBO --> CBO
+    CBO --> PC
+    
+    PC --> EXEC
+    EXEC --> TS
+    EXEC --> IS
+    EXEC --> HJ
+    
+    TS --> IDB
+    IS --> IDB
+    HJ --> IDB
+    EXEC --> MYI
+    EXEC --> MEM
+    
+    IDB --> BP
+    IDB --> LM
+    IDB --> TM
+    IDB --> LOG
+    
+    BP --> FS
+    FS --> FC
+    FC --> HDD
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Client App    │    │   Client App    │    │   Client App    │
-│   (Go/Java)     │    │   (Python)      │    │   (Node.js)     │
-└─────────┬───────┘    └─────────┬───────┘    └─────────┬───────┘
-          │                      │                      │
-          └──────────────────────┼──────────────────────┘
-                                 │
-                    ┌─────────────▼─────────────┐
-                    │      Network Layer       │
-                    │    (TCP/IP, TLS)        │
-                    └─────────────┬─────────────┘
-                                 │
-                    ┌─────────────▼─────────────┐
-                    │   Connection Manager     │
-                    │  (Auth, Pool, Session)   │
-                    └─────────────┬─────────────┘
-                                 │
-                    ┌─────────────▼─────────────┐
-                    │   Protocol Handler       │
-                    │  (MySQL Wire Protocol)   │
-                    └─────────────┬─────────────┘
-                                 │
-                    ┌─────────────▼─────────────┐
-                    │      SQL Parser          │
-                    │   (Lexer, Parser, AST)   │
-                    └─────────────┬─────────────┘
-                                 │
-                    ┌─────────────▼─────────────┐
-                    │   Query Optimizer        │
-                    │ (RBO, CBO, Plan Cache)   │
-                    └─────────────┬─────────────┘
-                                 │
-                    ┌─────────────▼─────────────┐
-                    │   Execution Engine       │
-                    │  (Operator, Iterator)    │
-                    └─────────────┬─────────────┘
-                                 │
-        ┌────────────────────────┼────────────────────────┐
-        │                       │                        │
-┌───────▼────────┐    ┌─────────▼────────┐    ┌─────────▼────────┐
-│   InnoDB       │    │   MyISAM         │    │   Memory         │
-│ Storage Engine │    │ Storage Engine   │    │ Storage Engine   │
-└───────┬────────┘    └─────────┬────────┘    └─────────┬────────┘
-        │                       │                        │
-        └───────────────────────┼────────────────────────┘
-                               │
-                    ┌──────────▼──────────┐
-                    │   File System       │
-                    │  (Buffer, Cache)    │
-                    └──────────┬──────────┘
-                               │
-                    ┌──────────▼──────────┐
-                    │  Physical Storage   │
-                    │   (HDD/SSD/NVMe)   │
-                    └─────────────────────┘
+
+#### 完整查询处理时序图
+
+```mermaid
+sequenceDiagram
+    participant Client as 客户端
+    participant ConnMgr as 连接管理器
+    participant Protocol as 协议处理器
+    participant Parser as SQL解析器
+    participant Analyzer as 语义分析器
+    participant Optimizer as 查询优化器
+    participant Executor as 执行引擎
+    participant Storage as 存储引擎
+    participant Buffer as 缓冲池
+    participant Disk as 磁盘存储
+    
+    Client->>+ConnMgr: 发送SQL查询请求
+    ConnMgr->>+Protocol: 解析MySQL协议包
+    Protocol->>Protocol: 识别命令类型(COM_QUERY)
+    Protocol->>+Parser: 传递SQL语句
+    
+    Parser->>Parser: 词法分析(Tokenize)
+    Parser->>Parser: 语法分析(Parse)
+    Parser->>Parser: 构建AST
+    Parser->>-Analyzer: 返回AST
+    
+    Analyzer->>Analyzer: 表名验证
+    Analyzer->>Analyzer: 列名验证
+    Analyzer->>Analyzer: 权限检查
+    Analyzer->>-Optimizer: 语义分析完成
+    
+    Optimizer->>Optimizer: 逻辑优化(谓词下推)
+    Optimizer->>Optimizer: 物理优化(代价估算)
+    Optimizer->>Optimizer: 检查计划缓存
+    Optimizer->>-Executor: 返回最优执行计划
+    
+    Executor->>Executor: 初始化算子树
+    Executor->>+Storage: 调用存储引擎接口
+    
+    Storage->>Storage: 选择访问路径
+    Storage->>+Buffer: 请求数据页
+    
+    alt 页面在缓冲池中
+        Buffer->>-Storage: 返回缓存页面
+    else 页面不在缓冲池
+        Buffer->>+Disk: 读取数据页
+        Disk->>-Buffer: 返回数据页
+        Buffer->>-Storage: 返回数据页
+    end
+    
+    Storage->>Storage: 应用过滤条件
+    Storage->>-Executor: 返回结果行
+    
+    Executor->>Executor: 聚合/排序处理
+    Executor->>-Protocol: 构建结果集
+    
+    Protocol->>Protocol: 编码列定义包
+    Protocol->>Protocol: 编码数据行包
+    Protocol->>Protocol: 编码EOF包
+    Protocol->>-ConnMgr: 发送响应包
+    
+    ConnMgr->>-Client: 返回查询结果
 ```
+
+#### 数据流向详细时序图
+
+```mermaid
+sequenceDiagram
+    participant App as 应用程序
+    participant TCP as TCP连接
+    participant Handler as 连接处理器
+    participant Auth as 认证模块
+    participant CMD as 命令分发器
+    participant QP as 查询处理器
+    participant Cache as 各级缓存
+    participant Engine as 存储引擎
+    participant Log as 日志系统
+    
+    Note over App,Log: 1. 连接建立阶段
+    App->>+TCP: 建立TCP连接
+    TCP->>+Handler: 接受连接
+    Handler->>+Auth: 发送握手包
+    Auth->>Auth: 生成认证质询
+    Auth->>-App: 返回握手包
+    App->>+Auth: 发送认证响应
+    Auth->>Auth: 验证用户凭据
+    Auth->>-App: 认证成功(OK包)
+    
+    Note over App,Log: 2. 请求处理阶段
+    App->>+Handler: 发送查询命令
+    Handler->>+CMD: 解析命令类型
+    CMD->>CMD: 识别为COM_QUERY
+    CMD->>+QP: 分发到查询处理器
+    
+    Note over App,Log: 3. 查询执行阶段
+    QP->>+Cache: 检查解析缓存
+    alt 解析缓存命中
+        Cache->>-QP: 返回缓存的AST
+    else 解析缓存未命中
+        QP->>QP: 执行SQL解析
+        QP->>Cache: 缓存解析结果
+    end
+    
+    QP->>+Cache: 检查执行计划缓存
+    alt 计划缓存命中
+        Cache->>-QP: 返回缓存的执行计划
+    else 计划缓存未命中
+        QP->>QP: 执行查询优化
+        QP->>Cache: 缓存执行计划
+    end
+    
+    Note over App,Log: 4. 存储访问阶段
+    QP->>+Engine: 执行存储操作
+    Engine->>+Cache: 检查数据页缓存
+    alt 数据页缓存命中
+        Cache->>-Engine: 返回缓存页面
+    else 数据页缓存未命中
+        Engine->>Engine: 从磁盘读取页面
+        Engine->>Cache: 缓存数据页
+    end
+    
+    Engine->>Engine: 应用过滤和投影
+    Engine->>+Log: 记录访问日志
+    Log->>-Engine: 日志写入完成
+    Engine->>-QP: 返回查询结果
+    
+    Note over App,Log: 5. 结果返回阶段
+    QP->>QP: 格式化结果集
+    QP->>-CMD: 返回处理结果
+    CMD->>-Handler: 构建响应包
+    Handler->>-TCP: 发送响应数据
+    TCP->>-App: 接收查询结果
+```
+
+这些图表从不同角度展示了MySQL数据库的数据流向：
+
+1. **系统整体架构图** - 展示了从客户端到物理存储的完整分层结构，每一层都有明确的职责分工
+2. **完整查询处理时序图** - 详细展示了一个SELECT查询从接收到返回结果的完整生命周期
+3. **数据流向详细时序图** - 更加细致地展示了数据在各个处理阶段的流转过程，包括各种缓存机制的作用
+
+通过这些可视化图表，我们可以清楚地看到：
+- 数据如何在各个组件之间传递
+- 每个组件的具体作用和职责
+- 缓存机制在哪些环节发挥作用
+- 整个处理流程的时间顺序关系
 
 ### 数据流向的关键阶段
 
