@@ -793,7 +793,7 @@ func (pm *PluginManager) LoadPlugin(path string) error {
 - 性能分析和调试工具的使用
 - 项目构建和部署流程设计
 
-## 🚀 扩展阅读 / 参考资料
+## 7 扩展阅读 / 参考资料
 
 ### 官方文档
 
