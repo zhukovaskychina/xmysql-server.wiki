@@ -1,8 +1,6 @@
-# 如何实现 MySQL - 第 04 篇：数据流向：从客户端请求到存储层的全链路解读
-
 <div align="center">
 
-![XMySQL Logo](../xmysql-logo.png)
+![](https://github.com/zhukovaskychina/xmysql-server/blob/main/xmysql-logo.png)
 
 **第 04 篇 - 数据流向：从客户端请求到存储层的全链路解读**
 
