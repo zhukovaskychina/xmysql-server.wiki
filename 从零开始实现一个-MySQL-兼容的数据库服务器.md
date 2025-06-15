@@ -1,7 +1,7 @@
 
 <div align="center">
 
-![XMySQL Logo](../xmysql-logo.png)
+![](https://github.com/zhukovaskychina/xmysql-server/blob/main/xmysql-logo.png)
 
 **从零开始实现一个 MySQL 兼容的数据库服务器**
 
